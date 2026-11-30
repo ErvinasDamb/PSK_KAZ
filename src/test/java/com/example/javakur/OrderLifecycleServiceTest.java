@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OrderLifecycleServiceTest {
 
@@ -85,6 +87,43 @@ class OrderLifecycleServiceTest {
 
         assertThrows(ValidationException.class,
                 () -> service.assignDriver(order, persistedDriver()));
+    }
+    @Test
+    void driverRuleCanBeChangedBeforePickup() {
+        for (OrderStatus status : new OrderStatus[]{OrderStatus.CREATED, OrderStatus.CONFIRMED,
+                OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP}) {
+            FoodOrder order = persistedOrder();
+            order.setStatus(status);
+            order.setDriverAssignmentAllowed(true);
+
+            service.setDriverAssignmentAllowed(order, false);
+
+            assertFalse(order.isDriverAssignmentAllowed(), status.name());
+        }
+    }
+
+    @Test
+    void driverRuleCannotBeChangedAfterPickup() {
+        for (OrderStatus status : new OrderStatus[]{OrderStatus.PICKED_UP, OrderStatus.DELIVERING,
+                OrderStatus.COMPLETED, OrderStatus.CANCELLED}) {
+            FoodOrder order = persistedOrder();
+            order.setStatus(status);
+            order.setDriverAssignmentAllowed(true);
+
+            assertThrows(ValidationException.class,
+                    () -> service.setDriverAssignmentAllowed(order, false), status.name());
+            assertTrue(order.isDriverAssignmentAllowed(), status.name());
+        }
+    }
+    @Test
+    void driverRuleCannotBeChangedWhenDriverAssigned() {
+        FoodOrder order = persistedOrder();
+        order.setDriver(persistedDriver());
+        order.setDriverAssignmentAllowed(true);
+
+        assertThrows(ValidationException.class,
+                () -> service.setDriverAssignmentAllowed(order, false));
+        assertTrue(order.isDriverAssignmentAllowed());
     }
 
     private FoodOrder persistedOrder() {
