@@ -19,7 +19,6 @@ import com.example.javakur.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Locale;
 
 public class AdminConsoleService {
     private final UserRepository userRepository;
@@ -83,23 +82,7 @@ public class AdminConsoleService {
                                       LocalDate fromDate, LocalDate toDate,
                                       String clientQuery) {
         List<FoodOrder> orders = listOrders(adminId);
-        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
-            throw new ValidationException("Datos nuo negali būti vėlesnė už datą iki");
-        }
-        String query = clientQuery == null ? "" : clientQuery.trim().toLowerCase(Locale.ROOT);
-        return orders.stream()
-                .filter(order -> status == null || order.getStatus() == status)
-                .filter(order -> restaurantId == null
-                        || order.getRestaurant().getId().equals(restaurantId))
-                .filter(order -> fromDate == null || order.getCreatedAt() != null
-                        && !order.getCreatedAt().toLocalDate().isBefore(fromDate))
-                .filter(order -> toDate == null || order.getCreatedAt() != null
-                        && !order.getCreatedAt().toLocalDate().isAfter(toDate))
-                .filter(order -> query.isEmpty()
-                        || contains(order.getClient().getUsername(), query)
-                        || contains(order.getClient().getName(), query)
-                        || contains(order.getClient().getSurname(), query))
-                .toList();
+        return new OrderFilter(status, restaurantId, fromDate, toDate, clientQuery).apply(orders);
     }
 
     public void deleteTerminalOrder(Long adminId, Long orderId) {
@@ -205,10 +188,6 @@ public class AdminConsoleService {
         }
         return menuItemRepository.findById(itemId)
                 .orElseThrow(() -> new ValidationException("Patiekalas nerastas"));
-    }
-
-    private boolean contains(String value, String query) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 
     private Admin requireAdmin(Long adminId) {
