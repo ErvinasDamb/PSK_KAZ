@@ -11,18 +11,16 @@ import com.example.javakur.model.Restaurant;
 import com.example.javakur.repository.OrderRepository;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.EnumMap;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 public class OrderService {
-    private static final int MONEY_SCALE = 2;
     private static final Map<OrderStatus, EnumSet<OrderStatus>> ALLOWED_TRANSITIONS =
             createAllowedTransitions();
+
+    private static final Set<OrderStatus> DRIVER_RULE_EDITABLE = EnumSet.of(
+            OrderStatus.CREATED, OrderStatus.CONFIRMED,
+            OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP);
 
     private final OrderRepository orderRepository;
 
@@ -105,17 +103,14 @@ public class OrderService {
                     "Negalima pašalinti paskutinio patiekalo – užsakymas negali būti tuščias");
         }
         order.removeItem(item);
-        recalculate(order);
+        OrderPriceCalculator.applyPrices(order);
         return orderRepository.update(order);
     }
 
     public FoodOrder setDriverAssignmentAllowed(FoodOrder order, boolean allowed) {
         validatePersistedOrder(order);
         if (order.getDriver() != null
-                || order.getStatus() == OrderStatus.PICKED_UP
-                || order.getStatus() == OrderStatus.DELIVERING
-                || order.getStatus() == OrderStatus.COMPLETED
-                || order.getStatus() == OrderStatus.CANCELLED) {
+                || !DRIVER_RULE_EDITABLE.contains(order.getStatus())) {
             throw new ValidationException(
                     "Vairuotojo pridėjimo taisyklės po užsakymo paėmimo keisti negalima");
         }
@@ -159,18 +154,6 @@ public class OrderService {
         }
     }
 
-    private void recalculate(FoodOrder order) {
-        BigDecimal subtotal = order.getItems().stream()
-                .map(item -> item.getPriceAtPurchase()
-                        .multiply(BigDecimal.valueOf(item.getQuantity())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
-        BigDecimal multiplier = order.getPriceMultiplier() == null
-                ? BigDecimal.ONE : order.getPriceMultiplier();
-        order.setSubtotal(subtotal);
-        order.setTotalPrice(subtotal.multiply(multiplier)
-                .setScale(MONEY_SCALE, RoundingMode.HALF_UP));
-    }
 
     private void validatePersistedOrder(FoodOrder order) {
         if (order == null || order.getId() == null) {

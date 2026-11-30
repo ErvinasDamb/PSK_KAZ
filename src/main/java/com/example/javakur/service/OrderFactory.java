@@ -28,7 +28,6 @@ public final class OrderFactory {
         }
 
         FoodOrder order = new FoodOrder(client, restaurant);
-        BigDecimal subtotal = BigDecimal.ZERO;
 
         for (Map.Entry<MenuItem, Integer> entry : new LinkedHashMap<>(requestedItems).entrySet()) {
             MenuItem menuItem = entry.getKey();
@@ -38,15 +37,11 @@ public final class OrderFactory {
             BigDecimal priceAtPurchase =
                     menuItem.getPrice().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
             order.addItem(new OrderItem(menuItem, quantity, priceAtPurchase));
-            subtotal = subtotal.add(priceAtPurchase.multiply(BigDecimal.valueOf(quantity)));
+
         }
 
-        subtotal = subtotal.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
-        BigDecimal normalizedMultiplier = priceMultiplier.setScale(3, RoundingMode.HALF_UP);
-        order.setSubtotal(subtotal);
-        order.setPriceMultiplier(normalizedMultiplier);
-        order.setTotalPrice(subtotal.multiply(normalizedMultiplier)
-                .setScale(MONEY_SCALE, RoundingMode.HALF_UP));
+        order.setPriceMultiplier(priceMultiplier.setScale(3, RoundingMode.HALF_UP));
+        OrderPriceCalculator.applyPrices(order);
         return order;
     }
 
