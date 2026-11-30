@@ -27,37 +27,56 @@ class OrderInteractionMenu {
             output.println("Užsakymų bendravimo modulis nepasiekiamas.");
             return;
         }
-        List<FoodOrder> orders = service.listParticipantOrders(session.userId());
+        FoodOrder order = selectOrder(session.userId());
+        if (order == null) return;
+        int choice;
+        do {
+            printMenu(session.role());
+            choice = Utils.readChoiceInRange(input, output, "Pasirinkimas: ", 0,
+                    maxChoice(session.role()));
+            execute(choice, session, order.getId());
+        } while (choice != 0);
+    }
+
+    private FoodOrder selectOrder(Long userId) {
+        List<FoodOrder> orders = service.listParticipantOrders(userId);
         if (orders.isEmpty()) {
             output.println("Su jumis susietų užsakymų nėra.");
-            return;
+            return null;
         }
         printOrders(orders);
-        FoodOrder order = select(orders, "Užsakymo numeris (0 - grįžti): ");
-        if (order == null) return;
-        boolean active = true;
-        while (active) {
-            output.println("1 - Peržiūrėti pokalbį");
-            output.println("2 - Siųsti žinutę");
-            output.println("3 - Peržiūrėti atsiliepimus");
-            if (session.role() == UserRole.CLIENT) {
-                output.println("4 - Įvertinti restoraną");
-                output.println("5 - Įvertinti vairuotoją");
-            } else if (session.role() == UserRole.DRIVER) {
-                output.println("4 - Įvertinti klientą");
-            }
-            output.println("0 - Grįžti");
-            int max = session.role() == UserRole.CLIENT ? 5
-                    : session.role() == UserRole.DRIVER ? 4 : 3;
-            int choice = Utils.readChoiceInRange(input, output, "Pasirinkimas: ", 0, max);
-            switch (choice) {
-                case 1 -> showConversation(session.userId(), order.getId());
-                case 2 -> sendMessage(session.userId(), order.getId());
-                case 3 -> showReviews(session.userId(), order.getId());
-                case 4 -> leavePrimaryReview(session, order.getId());
-                case 5 -> leaveReview(session.userId(), order.getId(), false);
-                default -> active = false;
-            }
+        return select(orders, "Užsakymo numeris (0 - grįžti): ");
+    }
+
+    private void printMenu(UserRole role) {
+        output.println("1 - Peržiūrėti pokalbį");
+        output.println("2 - Siųsti žinutę");
+        output.println("3 - Peržiūrėti atsiliepimus");
+        if (role == UserRole.CLIENT) {
+            output.println("4 - Įvertinti restoraną");
+            output.println("5 - Įvertinti vairuotoją");
+        } else if (role == UserRole.DRIVER) {
+            output.println("4 - Įvertinti klientą");
+        }
+        output.println("0 - Grįžti");
+    }
+
+    private int maxChoice(UserRole role) {
+        return switch (role) {
+            case CLIENT -> 5;
+            case DRIVER -> 4;
+            default -> 3;
+        };
+    }
+
+    private void execute(int choice, UserSession session, Long orderId) {
+        switch (choice) {
+            case 1 -> showConversation(session.userId(), orderId);
+            case 2 -> sendMessage(session.userId(), orderId);
+            case 3 -> showReviews(session.userId(), orderId);
+            case 4 -> leavePrimaryReview(session, orderId);
+            case 5 -> leaveReview(session.userId(), orderId, false);
+            default -> { }
         }
     }
 

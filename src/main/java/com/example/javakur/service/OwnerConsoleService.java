@@ -18,7 +18,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 
 public class OwnerConsoleService {
     private static final EnumSet<OrderStatus> OWNER_STATUSES = EnumSet.of(
@@ -126,18 +125,7 @@ public class OwnerConsoleService {
                                       OrderStatus status, LocalDate fromDate,
                                       LocalDate toDate, String clientQuery) {
         List<FoodOrder> orders = listOrders(ownerId, restaurantId);
-        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
-            throw new ValidationException("Datos nuo negali būti vėlesnė už datą iki");
-        }
-        String query = clientQuery == null ? "" : clientQuery.trim().toLowerCase(Locale.ROOT);
-        return orders.stream()
-                .filter(order -> status == null || order.getStatus() == status)
-                .filter(order -> fromDate == null || order.getCreatedAt() != null
-                        && !order.getCreatedAt().toLocalDate().isBefore(fromDate))
-                .filter(order -> toDate == null || order.getCreatedAt() != null
-                        && !order.getCreatedAt().toLocalDate().isAfter(toDate))
-                .filter(order -> query.isEmpty() || matchesClient(order, query))
-                .toList();
+        return new OrderFilter(status, null, fromDate, toDate, clientQuery).apply(orders);
     }
 
     public FoodOrder getOrder(Long ownerId, Long orderId) {
@@ -174,17 +162,6 @@ public class OwnerConsoleService {
     public FoodOrder setDriverAssignmentAllowed(Long ownerId, Long orderId, boolean allowed) {
         return orderService.setDriverAssignmentAllowed(
                 requireOwnedOrder(ownerId, orderId), allowed);
-    }
-
-    private boolean matchesClient(FoodOrder order, String query) {
-        if (order.getClient() == null) return false;
-        return contains(order.getClient().getUsername(), query)
-                || contains(order.getClient().getName(), query)
-                || contains(order.getClient().getSurname(), query);
-    }
-
-    private boolean contains(String value, String query) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 
     private MenuItem requireOwnedMenuItem(Restaurant restaurant, Long itemId) {
