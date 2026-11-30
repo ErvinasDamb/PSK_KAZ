@@ -61,10 +61,7 @@ public class OrderService {
         if (newStatus == OrderStatus.CANCELLED) {
             throw new ValidationException("Užsakymui atmesti naudokite atmetimą su priežastimi");
         }
-
-        EnumSet<OrderStatus> allowed = ALLOWED_TRANSITIONS.getOrDefault(
-                currentStatus, EnumSet.noneOf(OrderStatus.class));
-        if (!allowed.contains(newStatus)) {
+        if (!isTransitionAllowed(currentStatus, newStatus)) {
             throw new ValidationException(
                     "Neleistinas užsakymo būsenos pakeitimas: " + currentStatus + " -> " + newStatus);
         }
@@ -85,9 +82,7 @@ public class OrderService {
         if (normalizedReason.length() > 500) {
             throw new ValidationException("Atmetimo priežastis negali būti ilgesnė nei 500 simbolių");
         }
-        EnumSet<OrderStatus> allowed = ALLOWED_TRANSITIONS.getOrDefault(
-                order.getStatus(), EnumSet.noneOf(OrderStatus.class));
-        if (!allowed.contains(OrderStatus.CANCELLED)) {
+        if (!isTransitionAllowed(order.getStatus(), OrderStatus.CANCELLED)) {
             throw new ValidationException(
                     "Užsakymo su būsena " + order.getStatus() + " atmesti nebegalima");
         }
@@ -146,6 +141,12 @@ public class OrderService {
         order.setDriver(driver);
         order.setStatus(OrderStatus.PICKED_UP);
         return orderRepository.update(order);
+    }
+
+    private boolean isTransitionAllowed(OrderStatus from, OrderStatus to) {
+        return ALLOWED_TRANSITIONS
+                .getOrDefault(from, EnumSet.noneOf(OrderStatus.class))
+                .contains(to);
     }
 
     private void validateRestaurantEditable(FoodOrder order) {
