@@ -8,6 +8,7 @@ import com.example.javakur.model.Driver;
 import com.example.javakur.model.User;
 import com.example.javakur.model.UserRole;
 import com.example.javakur.model.VehicleType;
+import com.example.javakur.service.UserUpdate;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -93,9 +94,11 @@ public class UserFormController {
                 showInformation("Vartotojas sukurtas");
             } else {
                 GuiContext.userService().updateUser(
-                        selectedUser.getId(), usernameField.getText(), passwordField.getText(),
-                        nameField.getText(), surnameField.getText(), emailField.getText(),
-                        deliveryAddressField.getText(), vehicleTypeComboBox.getValue());
+                        selectedUser.getId(),
+                        new UserUpdate(
+                                usernameField.getText(), passwordField.getText(),
+                                nameField.getText(), surnameField.getText(), emailField.getText(),
+                                deliveryAddressField.getText(), vehicleTypeComboBox.getValue()));
                 showInformation("Vartotojo duomenys atnaujinti");
             }
             refreshUsers();

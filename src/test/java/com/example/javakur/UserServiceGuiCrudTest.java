@@ -8,6 +8,7 @@ import com.example.javakur.model.Client;
 import com.example.javakur.model.User;
 import com.example.javakur.repository.UserRepository;
 import com.example.javakur.service.UserService;
+import com.example.javakur.service.UserUpdate;
 import com.example.javakur.util.PasswordUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class UserServiceGuiCrudTest {
 
     @Test
     void commonAndClientFieldsCanBeUpdated() {
-        User updated = service.updateUser(client.getId(), "client-new", "",
+        User updated = callUpdate(client.getId(), "client-new", "",
                 "Jonas", "Naujasis", "new@example.com", "Kauno g. 2", null);
 
         assertEquals("client-new", updated.getUsername());
@@ -60,14 +61,14 @@ class UserServiceGuiCrudTest {
         other.setId(2L);
         repository.values.add(other);
 
-        assertThrows(ValidationException.class, () -> service.updateUser(
+        assertThrows(ValidationException.class, () -> callUpdate(
                 client.getId(), "taken", "", "Jonas", "Jonaitis",
                 "jonas@example.com", "Vilniaus g. 1", null));
     }
     @Test
     void updateRejectsMissingIdOrUnknownUser() {
         for (Long id : new Long[]{null, 999L}) {
-            assertThrows(ValidationException.class, () -> service.updateUser(
+            assertThrows(ValidationException.class, () -> callUpdate(
                     id, "client", "", "Jonas", "Jonaitis",
                     "jonas@example.com", "Vilniaus g. 1", null));
         }
@@ -82,7 +83,7 @@ class UserServiceGuiCrudTest {
                 {"client", "Jonas", "Jonaitis", " "}
         };
         for (String[] value : cases) {
-            assertThrows(ValidationException.class, () -> service.updateUser(
+            assertThrows(ValidationException.class, () -> callUpdate(
                     client.getId(), value[0], "", value[1], value[2],
                     value[3], "Vilniaus g. 1", null));
         }
@@ -94,14 +95,14 @@ class UserServiceGuiCrudTest {
         other.setId(2L);
         repository.values.add(other);
 
-        assertThrows(ValidationException.class, () -> service.updateUser(
+        assertThrows(ValidationException.class, () -> callUpdate(
                 client.getId(), "client", "", "Jonas", "Jonaitis",
                 "taken@example.com", "Vilniaus g. 1", null));
     }
 
     @Test
     void updateTrimsTextValues() {
-        User updated = service.updateUser(client.getId(), " client ", "",
+        User updated = callUpdate(client.getId(), " client ", "",
                 " Jonas ", " Jonaitis ", " jonas@example.com ", " Kauno g. 2 ", null);
 
         assertEquals("client", updated.getUsername());
@@ -113,7 +114,7 @@ class UserServiceGuiCrudTest {
 
     @Test
     void updateRejectsTooShortPasswordAndKeepsOldOne() {
-        assertThrows(ValidationException.class, () -> service.updateUser(
+        assertThrows(ValidationException.class, () -> callUpdate(
                 client.getId(), "client", "1234567", "Jonas", "Jonaitis",
                 "jonas@example.com", "Vilniaus g. 1", null));
         assertTrue(PasswordUtil.verifyPassword("password123", client.getPasswordHash()));
@@ -121,7 +122,7 @@ class UserServiceGuiCrudTest {
 
     @Test
     void updateAcceptsPasswordOfMinimumLength() {
-        User updated = service.updateUser(client.getId(), "client", "12345678",
+        User updated = callUpdate(client.getId(), "client", "12345678",
                 "Jonas", "Jonaitis", "jonas@example.com", "Vilniaus g. 1", null);
 
         assertTrue(PasswordUtil.verifyPassword("12345678", updated.getPasswordHash()));
@@ -130,7 +131,7 @@ class UserServiceGuiCrudTest {
     @Test
     void emptyNewPasswordKeepsOldOne() {
         for (String password : new String[]{null, "", "   "}) {
-            User updated = service.updateUser(client.getId(), "client", password,
+            User updated = callUpdate(client.getId(), "client", password,
                     "Jonas", "Jonaitis", "jonas@example.com", "Vilniaus g. 1", null);
 
             assertTrue(PasswordUtil.verifyPassword("password123", updated.getPasswordHash()));
@@ -140,7 +141,7 @@ class UserServiceGuiCrudTest {
     @Test
     void updateRejectsMissingClientAddress() {
         for (String address : new String[]{null, "   "}) {
-            assertThrows(ValidationException.class, () -> service.updateUser(
+            assertThrows(ValidationException.class, () -> callUpdate(
                     client.getId(), "client", "", "Jonas", "Jonaitis",
                     "jonas@example.com", address, null));
         }
@@ -150,7 +151,7 @@ class UserServiceGuiCrudTest {
     void updateRequiresVehicleTypeForDriver() {
         Driver driver = addDriver();
 
-        assertThrows(ValidationException.class, () -> service.updateUser(
+        assertThrows(ValidationException.class, () -> callUpdate(
                 driver.getId(), "driver", "", "Petras", "Petraitis",
                 "driver@example.com", null, null));
         assertEquals(VehicleType.CAR, driver.getVehicleType());
@@ -160,7 +161,7 @@ class UserServiceGuiCrudTest {
     void driverVehicleTypeCanBeUpdated() {
         Driver driver = addDriver();
 
-        service.updateUser(driver.getId(), "driver", "", "Petras", "Petraitis",
+        callUpdate(driver.getId(), "driver", "", "Petras", "Petraitis",
                 "driver@example.com", null, VehicleType.BICYCLE);
 
         assertEquals(VehicleType.BICYCLE, driver.getVehicleType());
@@ -172,6 +173,13 @@ class UserServiceGuiCrudTest {
         driver.setId(2L);
         repository.values.add(driver);
         return driver;
+    }
+
+    private User callUpdate(Long id, String username, String newPassword, String name,
+                            String surname, String email, String deliveryAddress,
+                            VehicleType vehicleType) {
+        return service.updateUser(id, new UserUpdate(username, newPassword, name,
+                surname, email, deliveryAddress, vehicleType));
     }
 
     private static class FakeUserRepository extends UserRepository {
