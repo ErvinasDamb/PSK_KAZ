@@ -15,7 +15,6 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -175,40 +174,6 @@ public class OrderService {
     private void validatePersistedOrder(FoodOrder order) {
         if (order == null || order.getId() == null) {
             throw new ValidationException("Išsaugotas užsakymas yra privalomas");
-        }
-    }
-
-    private void validateParticipants(Client client, Restaurant restaurant) {
-        if (client == null || client.getId() == null) {
-            throw new ValidationException("Išsaugotas klientas yra privalomas");
-        }
-        if (restaurant == null || restaurant.getId() == null) {
-            throw new ValidationException("Išsaugotas restoranas yra privalomas");
-        }
-    }
-
-    private void validateMultiplier(BigDecimal priceMultiplier) {
-        if (priceMultiplier == null || priceMultiplier.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ValidationException("Kainos daugiklis turi būti didesnis už nulį");
-        }
-    }
-
-    private void validateOrderItem(MenuItem menuItem, Integer quantity, Restaurant restaurant) {
-        if (menuItem == null || menuItem.getId() == null) {
-            throw new ValidationException("Išsaugotas meniu elementas yra privalomas");
-        }
-        if (!menuItem.isAvailable()) {
-            throw new ValidationException("Neprieinamo patiekalo užsakyti negalima");
-        }
-        if (quantity == null || quantity <= 0) {
-            throw new ValidationException("Patiekalo kiekis turi būti didesnis už nulį");
-        }
-        if (menuItem.getPrice() == null || menuItem.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ValidationException("Patiekalo kaina turi būti didesnė už nulį");
-        }
-        if (menuItem.getRestaurant() == null || menuItem.getRestaurant().getId() == null
-                || !restaurant.getId().equals(menuItem.getRestaurant().getId())) {
-            throw new ValidationException("Visi patiekalai turi priklausyti pasirinktam restoranui");
         }
     }
 
