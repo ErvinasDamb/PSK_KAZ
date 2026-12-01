@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 public class UserService {
+    private static final int MIN_PASSWORD_LENGTH = 8;
     private final UserRepository userRepository;
 
     public UserService(UserRepository userRepository) {
@@ -76,46 +77,62 @@ public class UserService {
         return userRepository.findById(id);
     }
 
-    public User updateUser(Long id, String username, String newPassword, String name,
-                           String surname, String email, String deliveryAddress,
-                           VehicleType vehicleType) {
+    public User updateUser(Long id, UserUpdate userUpdate) {
         if (id == null) throw new ValidationException("Naudotojo ID yra privalomas");
-        validateProfileFields(username, name, surname, email);
+        validateProfileFields(userUpdate.username(), userUpdate.name(), userUpdate.surname(), userUpdate.email());
 
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ValidationException("Naudotojas nerastas"));
-        validateUniqueCredentialsForUpdate(id, username, email);
+        validateUniqueCredentialsForUpdate(id, userUpdate.username(), userUpdate.email());
 
-        user.setUsername(username.trim());
-        user.setName(name.trim());
-        user.setSurname(surname.trim());
-        user.setEmail(email.trim());
-
-        if (newPassword != null && !newPassword.isBlank()) {
-            if (newPassword.length() < 8) {
-                throw new ValidationException("Slaptažodį turi sudaryti bent 8 simboliai");
-            }
-            user.setPasswordHash(PasswordUtil.hashPassword(newPassword));
-        }
-
+        applyProfileFields(user, userUpdate.username(), userUpdate.name(), userUpdate.surname(), userUpdate.email());
+        applyNewPassword(user, userUpdate.newPassword());
         if (user instanceof Client client) {
-            if (deliveryAddress == null || deliveryAddress.isBlank()) {
-                throw new ValidationException("Pristatymo adresas negali būti tuščias");
-            }
-            client.setDeliveryAddress(deliveryAddress.trim());
+            applyDeliveryAddress(client, userUpdate.deliveryAddress());
         }
         if (user instanceof Driver driver) {
-            if (vehicleType == null) {
-                throw new ValidationException("Transporto tipas yra privalomas");
-            }
-            driver.setVehicleType(vehicleType);
+            applyVehicleType(driver, userUpdate.vehicleType());
         }
         return userRepository.update(user);
     }
 
+    private void applyProfileFields(User user, String username, String name,
+                                    String surname, String email) {
+        user.setUsername(username.trim());
+        user.setName(name.trim());
+        user.setSurname(surname.trim());
+        user.setEmail(email.trim());
+    }
+
+    private void applyNewPassword(User user, String newPassword) {
+        if (newPassword == null || newPassword.isBlank()) return;
+        validatePassword(newPassword);
+        user.setPasswordHash(PasswordUtil.hashPassword(newPassword));
+    }
+
+    private void applyDeliveryAddress(Client client, String deliveryAddress) {
+        if (deliveryAddress == null || deliveryAddress.isBlank()) {
+            throw new ValidationException("Pristatymo adresas negali būti tuščias");
+        }
+        client.setDeliveryAddress(deliveryAddress.trim());
+    }
+
+    private void applyVehicleType(Driver driver, VehicleType vehicleType) {
+        if (vehicleType == null) {
+            throw new ValidationException("Transporto tipas yra privalomas");
+        }
+        driver.setVehicleType(vehicleType);
+    }
+
+    private void validatePassword(String password) {
+        if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
+            throw new ValidationException("Slaptažodį turi sudaryti bent 8 simboliai");
+        }
+    }
+
     private void validateCommonUserFields(String username, String password, String name, String surname, String email) {
         validateProfileFields(username, name, surname, email);
-        if (password == null || password.length() < 8) throw new ValidationException("Slaptažodį turi sudaryti bent 8 simboliai");
+        validatePassword(password);
     }
 
     private void validateProfileFields(String username, String name, String surname, String email) {

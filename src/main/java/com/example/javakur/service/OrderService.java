@@ -11,19 +11,16 @@ import com.example.javakur.model.Restaurant;
 import com.example.javakur.repository.OrderRepository;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.EnumMap;
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 public class OrderService {
-    private static final int MONEY_SCALE = 2;
     private static final Map<OrderStatus, EnumSet<OrderStatus>> ALLOWED_TRANSITIONS =
             createAllowedTransitions();
+
+    private static final Set<OrderStatus> DRIVER_RULE_EDITABLE = EnumSet.of(
+            OrderStatus.CREATED, OrderStatus.CONFIRMED,
+            OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP);
 
     private final OrderRepository orderRepository;
 
@@ -62,10 +59,7 @@ public class OrderService {
         if (newStatus == OrderStatus.CANCELLED) {
             throw new ValidationException("Užsakymui atmesti naudokite atmetimą su priežastimi");
         }
-
-        EnumSet<OrderStatus> allowed = ALLOWED_TRANSITIONS.getOrDefault(
-                currentStatus, EnumSet.noneOf(OrderStatus.class));
-        if (!allowed.contains(newStatus)) {
+        if (!isTransitionAllowed(currentStatus, newStatus)) {
             throw new ValidationException(
                     "Neleistinas užsakymo būsenos pakeitimas: " + currentStatus + " -> " + newStatus);
         }
@@ -86,9 +80,7 @@ public class OrderService {
         if (normalizedReason.length() > 500) {
             throw new ValidationException("Atmetimo priežastis negali būti ilgesnė nei 500 simbolių");
         }
-        EnumSet<OrderStatus> allowed = ALLOWED_TRANSITIONS.getOrDefault(
-                order.getStatus(), EnumSet.noneOf(OrderStatus.class));
-        if (!allowed.contains(OrderStatus.CANCELLED)) {
+        if (!isTransitionAllowed(order.getStatus(), OrderStatus.CANCELLED)) {
             throw new ValidationException(
                     "Užsakymo su būsena " + order.getStatus() + " atmesti nebegalima");
         }
@@ -111,17 +103,14 @@ public class OrderService {
                     "Negalima pašalinti paskutinio patiekalo – užsakymas negali būti tuščias");
         }
         order.removeItem(item);
-        recalculate(order);
+        OrderPriceCalculator.applyPrices(order);
         return orderRepository.update(order);
     }
 
     public FoodOrder setDriverAssignmentAllowed(FoodOrder order, boolean allowed) {
         validatePersistedOrder(order);
         if (order.getDriver() != null
-                || order.getStatus() == OrderStatus.PICKED_UP
-                || order.getStatus() == OrderStatus.DELIVERING
-                || order.getStatus() == OrderStatus.COMPLETED
-                || order.getStatus() == OrderStatus.CANCELLED) {
+                || !DRIVER_RULE_EDITABLE.contains(order.getStatus())) {
             throw new ValidationException(
                     "Vairuotojo pridėjimo taisyklės po užsakymo paėmimo keisti negalima");
         }
@@ -149,6 +138,12 @@ public class OrderService {
         return orderRepository.update(order);
     }
 
+    private boolean isTransitionAllowed(OrderStatus from, OrderStatus to) {
+        return ALLOWED_TRANSITIONS
+                .getOrDefault(from, EnumSet.noneOf(OrderStatus.class))
+                .contains(to);
+    }
+
     private void validateRestaurantEditable(FoodOrder order) {
         validatePersistedOrder(order);
         if (order.getDriver() != null
@@ -159,56 +154,10 @@ public class OrderService {
         }
     }
 
-    private void recalculate(FoodOrder order) {
-        BigDecimal subtotal = order.getItems().stream()
-                .map(item -> item.getPriceAtPurchase()
-                        .multiply(BigDecimal.valueOf(item.getQuantity())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
-        BigDecimal multiplier = order.getPriceMultiplier() == null
-                ? BigDecimal.ONE : order.getPriceMultiplier();
-        order.setSubtotal(subtotal);
-        order.setTotalPrice(subtotal.multiply(multiplier)
-                .setScale(MONEY_SCALE, RoundingMode.HALF_UP));
-    }
 
     private void validatePersistedOrder(FoodOrder order) {
         if (order == null || order.getId() == null) {
             throw new ValidationException("Išsaugotas užsakymas yra privalomas");
-        }
-    }
-
-    private void validateParticipants(Client client, Restaurant restaurant) {
-        if (client == null || client.getId() == null) {
-            throw new ValidationException("Išsaugotas klientas yra privalomas");
-        }
-        if (restaurant == null || restaurant.getId() == null) {
-            throw new ValidationException("Išsaugotas restoranas yra privalomas");
-        }
-    }
-
-    private void validateMultiplier(BigDecimal priceMultiplier) {
-        if (priceMultiplier == null || priceMultiplier.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ValidationException("Kainos daugiklis turi būti didesnis už nulį");
-        }
-    }
-
-    private void validateOrderItem(MenuItem menuItem, Integer quantity, Restaurant restaurant) {
-        if (menuItem == null || menuItem.getId() == null) {
-            throw new ValidationException("Išsaugotas meniu elementas yra privalomas");
-        }
-        if (!menuItem.isAvailable()) {
-            throw new ValidationException("Neprieinamo patiekalo užsakyti negalima");
-        }
-        if (quantity == null || quantity <= 0) {
-            throw new ValidationException("Patiekalo kiekis turi būti didesnis už nulį");
-        }
-        if (menuItem.getPrice() == null || menuItem.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ValidationException("Patiekalo kaina turi būti didesnė už nulį");
-        }
-        if (menuItem.getRestaurant() == null || menuItem.getRestaurant().getId() == null
-                || !restaurant.getId().equals(menuItem.getRestaurant().getId())) {
-            throw new ValidationException("Visi patiekalai turi priklausyti pasirinktam restoranui");
         }
     }
 
